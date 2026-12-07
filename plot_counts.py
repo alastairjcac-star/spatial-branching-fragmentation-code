@@ -31,30 +31,37 @@ STYLES = (("#0072B2", "-"), ("#D55E00", "--"), ("#009E73", "-."))
 SIMPLE_STYLES = (("black", "-"), ("black", "--"), ("black", ":"))
 
 
-def load_counts(csv_path, settings_path):
-    """Read saved estimates and check that all panels match the settings."""
+def load_counts(csv_path, settings_path, *, reference_layout=True):
+    """Read and match saved estimates, optionally requiring the original plot layout."""
     with open(settings_path, encoding="utf-8") as source:
         settings = json.load(source)
     thresholds = settings["thresholds"]
     if (
-        len(thresholds) != 3
-        or len(set(thresholds)) != 3
+        not thresholds
+        or len(set(thresholds)) != len(thresholds)
         or any(not math.isfinite(theta) or not 0 < theta < 1 for theta in thresholds)
     ):
-        raise ValueError("The figure requires three distinct thresholds between 0 and 1.")
-    if set(settings["initial_types"]) != {"electron", "photon"}:
-        raise ValueError("The figure requires both electron and photon initial types.")
+        raise ValueError("Thresholds must be distinct and strictly between 0 and 1.")
+    initial_types = settings["initial_types"]
+    if (not initial_types or len(set(initial_types)) != len(initial_types)
+            or not set(initial_types) <= {"electron", "photon"}):
+        raise ValueError("Initial types must be distinct electron or photon types.")
+    if reference_layout and (len(thresholds) != 3 or len(initial_types) != 2):
+        raise ValueError("The figure requires three thresholds and both initial types.")
     expected_times = sorted(settings["observation_times"])
-    if len(set(expected_times)) < 2 or any(
+    if not expected_times or (reference_layout and len(set(expected_times)) < 2) or any(
         not math.isfinite(t) or t < 0 for t in expected_times
     ):
-        raise ValueError("The figure requires at least two finite, nonnegative times.")
+        raise ValueError("Check the number and values of the observation times.")
 
     series = {
         (initial_type, counted_type, theta): []
-        for _, initial_type, counted_type in PANELS
+        for initial_type in initial_types
+        for counted_type in ("electron", "photon")
         for theta in thresholds
     }
+    if csv_path is None:
+        csv_path = Path(settings_path).parent / settings["results_file"]
     with open(csv_path, newline="", encoding="utf-8") as source:
         reader = csv.DictReader(source)
         required = {
@@ -81,8 +88,8 @@ def load_counts(csv_path, settings_path):
     return settings, series
 
 
-def make_figure(settings, series, *, simple=False):
-    """Build the count panels, optionally using a plain monochrome, means-only style."""
+def make_figure(settings, series, *, simple=False, predictions=None):
+    """Build count panels, optionally drawing predicted curves on the same axes."""
     try:
         import matplotlib
     except ModuleNotFoundError as error:
@@ -111,17 +118,19 @@ def make_figure(settings, series, *, simple=False):
         upper_limit = 0.0
         for ax, (letter, initial_type, counted_type) in zip(axes.flat, PANELS):
             for theta, (colour, line_style) in zip(settings["thresholds"], styles):
-                rows = series[initial_type, counted_type, theta]
+                key = initial_type, counted_type, theta
+                rows = series[key]
                 times = [row[0] for row in rows]
                 means = [row[1] for row in rows]  # Already C_theta,j / theta.
+                curve = predictions[key] if predictions is not None else means
                 lower = [row[1] - 1.96 * row[2] for row in rows]
                 upper = [row[1] + 1.96 * row[2] for row in rows]
-                lower_limit = min(lower_limit, min(lower))
-                upper_limit = max(upper_limit, max(upper))
+                lower_limit = min(lower_limit, min(lower), min(curve))
+                upper_limit = max(upper_limit, max(upper), max(curve))
                 if not simple:
                     ax.fill_between(times, lower, upper, color=colour, alpha=0.14,
                                     linewidth=0, zorder=1)
-                ax.plot(times, means, color=colour, linestyle=line_style,
+                ax.plot(times, curve, color=colour, linestyle=line_style,
                         linewidth=0.9 if simple else 1.5,
                         label=rf"$\theta={theta:g}$", zorder=2)
             if simple:

@@ -14,6 +14,7 @@ of independent spine histories to estimate expected particle counts.
 | [single_spine.py](single_spine.py) | Prints one spine's track length, type, normalised energy and weight. Saves no files. |
 | [monte_carlo.py](monte_carlo.py) | Runs an ensemble per initial type, sharing histories across thresholds, counted types and observation lengths. Saves estimates and settings. |
 | [plot_counts.py](plot_counts.py) | Produces four-panel figures from saved results without rerunning simulations. |
+| [harris_pde.py](harris_pde.py) | Solves Harris’s zero-loss first-moment equations on an energy grid and compares them with saved Monte Carlo counts. |
 
 ## Setup and running
 
@@ -39,7 +40,7 @@ python3 plot_counts.py           # Coloured curves with uncertainty intervals
 python3 plot_counts.py --simple  # Simple black curves, means only
 ```
 
-Skip the Monte Carlo command when plotting existing results.
+Skip the Monte Carlo command when plotting or comparing existing results.
 
 ## Changing the experiment
 
@@ -84,6 +85,64 @@ electron/photon, and the left/right columns count electrons/photons.
 [counts_settings.json](counts_settings.json) records the model parameters,
 sample sizes, thresholds, observation lengths, seeds, Python version and
 estimator definitions. Keep it together with its matching CSV.
+
+## Comparing the simulation with Harris’s equations
+
+In the project environment, run `python harris_pde.py`. The script reads
+`counts_settings.json` and its companion CSV, then writes
+[harris_pde_comparison.pdf](harris_pde_comparison.pdf) and
+[harris_pde_comparison.csv](harris_pde_comparison.csv). The PDF shows the
+predicted curves, Monte Carlo intervals at selected lengths and the difference
+in standard errors at every length with positive SE. The CSV includes both
+energy-grid solutions and every Monte Carlo estimate. Each run replaces these
+two comparison files. `--output-dir` writes them elsewhere.
+
+To draw the results in the style of `counts_figure_simple.pdf`, run
+`python harris_plot.py` with the saved comparison CSV. The
+[combined figure](harris_pde_comparison_simple.pdf) shows Harris’s predicted
+means as black curves and Monte Carlo means as open markers at selected lengths.
+The [Harris PDE figure](harris_pde_simple.pdf) shows the same curves on the same
+axes. In both figures, the top row starts from an electron and the bottom row
+starts from a photon. The left column counts electrons and the right column
+counts photons. The detailed comparison above includes the Monte Carlo uncertainty.
+
+The comparison uses the first derivative at $s=1$ of Harris’s generating-function
+equations (2.2)–(2.3). This gives the expected count above a strict energy
+threshold. The saved model has $k(u)=\mu/u$, uniform photon splitting and zero
+continuous loss. Harris uses a constant loss per unit length in his nonzero-loss
+model, while this simulator uses a loss proportional to energy.
+[Harris (1957), pp. 509–511](https://www.pnas.org/doi/pdf/10.1073/pnas.43.6.509#page=2)
+
+For a chosen counted species, let $f_e(x,\ell)$ and $f_\gamma(x,\ell)$ be
+the mean counts starting from one electron or photon, with $x=-\log\theta$.
+Both functions are zero for $x\leq0$. For $x>0$ the initial count is one when
+the starting and counted species agree and zero otherwise. At the same track
+length on both sides, the equations become
+
+$$
+\begin{aligned}
+\partial_\ell f_e(x) &= \mu \int_0^\infty
+    \frac{f_e(x-y)-f_e(x)}{e^y-1}\,dy
+    + \mu \int_0^x f_\gamma(x-y)\,dy,\\
+\partial_\ell f_\gamma(x) &= \gamma_0
+    \left[2\int_0^x e^{-y} f_e(x-y)\,dy - f_\gamma(x)\right].
+\end{aligned}
+$$
+
+For each requested threshold, the solver places the last cell centre at
+$x=-\log\theta$. It holds counts constant within each cell and integrates the
+kernels over the cells. In the singular electron term, loss and gain cancel
+within the current cell. The diagonal loss includes the entire remaining tail.
+Zero-padded FFTs accelerate the resulting one-sided sums. Fourth-order
+Runge–Kutta advances the counts to each saved observation length.
+
+By default the plotted solution uses 4,096 cells and a maximum length step of
+0.05. The script also solves on 2,048 cells and reports the largest change
+relative to a Monte Carlo SE. To check time stepping independently, run
+`python harris_pde.py --max-step 0.025 --output-dir /tmp/harris-half-step`.
+Adjust `--cells` to refine the energy grid. A Monte Carlo mean and its
+pointwise interval can differ from the PDE by chance. Lengths, thresholds
+and counted species share histories within an initial-type ensemble.
 
 ## Reproducing runs and keeping outputs
 
