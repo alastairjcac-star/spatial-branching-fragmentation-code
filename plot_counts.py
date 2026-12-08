@@ -1,16 +1,11 @@
 """Plot the saved Monte Carlo counts without running any simulations.
 
 Run: python3 plot_counts.py
-For a simple monochrome comparison: python3 plot_counts.py --simple
 Dependency: Matplotlib (activate the project's .venv before running).
 
-Reads counts.csv and counts_settings.json beside this script. Writes
-counts_figure.pdf (vector graphics) and counts_figure.png (300 dpi) there.
-Existing figure files are replaced. Estimates are already C_theta,j / theta.
-Shading shows the unmodified estimate +/- 1.96 * standard_error: approximate
-pointwise 95% Monte Carlo intervals, not simultaneous confidence bands.
-The --simple version shows means only and writes counts_figure_simple.pdf/png,
-preserving the original figure with intervals. Report uncertainty in its caption.
+Reads counts.csv and counts_settings.json beside this script and writes
+counts_figure_simple.pdf there. The monochrome curves show the estimated
+expected counts C_theta,j / theta. Standard errors are available in counts.csv.
 """
 
 import argparse
@@ -184,19 +179,17 @@ def make_figure(settings, series, *, simple=False, predictions=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--simple", action="store_true",
-                        help="save a plain monochrome version showing means only")
-    args = parser.parse_args()
+                        help="use the default monochrome plot (accepted for compatibility)")
+    parser.parse_args()
     directory = Path(__file__).resolve().parent
     settings, series = load_counts(directory / "counts.csv",
                                    directory / "counts_settings.json")
-    figure = make_figure(settings, series, simple=args.simple)
+    figure = make_figure(settings, series, simple=True)
     import matplotlib.pyplot as plt
     with plt.rc_context({"pdf.fonttype": 42}):
-        for extension in ("pdf", "png"):
-            stem = "counts_figure_simple" if args.simple else "counts_figure"
-            filename = directory / f"{stem}.{extension}"
-            figure.savefig(filename, dpi=300, facecolor="white")
-            print(f"Saved {filename}")
+        filename = directory / "counts_figure_simple.pdf"
+        figure.savefig(filename, facecolor="white")
+        print(f"Saved {filename}")
     plt.close(figure)
 
 

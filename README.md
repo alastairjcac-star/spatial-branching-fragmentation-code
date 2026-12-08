@@ -13,8 +13,9 @@ of independent spine histories to estimate expected particle counts.
 | --- | --- |
 | [single_spine.py](single_spine.py) | Prints one spine's track length, type, normalised energy and weight. Saves no files. |
 | [monte_carlo.py](monte_carlo.py) | Runs an ensemble per initial type, sharing histories across thresholds, counted types and observation lengths. Saves estimates and settings. |
-| [plot_counts.py](plot_counts.py) | Produces four-panel figures from saved results without rerunning simulations. |
+| [plot_counts.py](plot_counts.py) | Plots saved Monte Carlo counts in a four-panel figure. |
 | [harris_pde.py](harris_pde.py) | Solves Harris’s zero-loss first-moment equations on an energy grid and compares them with saved Monte Carlo counts. |
+| [harris_plot.py](harris_plot.py) | Plots the Harris curves and the comparison with Monte Carlo estimates from the saved comparison CSV. |
 
 ## Setup and running
 
@@ -36,8 +37,9 @@ If `.venv` already has Matplotlib installed, just activate it. Then run:
 ```bash
 python3 single_spine.py          # Print one realisation
 python3 monte_carlo.py           # Generate counts.csv and counts_settings.json
-python3 plot_counts.py           # Coloured curves with uncertainty intervals
-python3 plot_counts.py --simple  # Simple black curves, means only
+python3 plot_counts.py           # Write counts_figure_simple.pdf
+python3 harris_pde.py            # Write harris_pde_comparison.csv
+python3 harris_plot.py           # Write both Harris figures as PDFs
 ```
 
 Skip the Monte Carlo command when plotting or comparing existing results.
@@ -90,12 +92,11 @@ estimator definitions. Keep it together with its matching CSV.
 
 In the project environment, run `python harris_pde.py`. The script reads
 `counts_settings.json` and its companion CSV, then writes
-[harris_pde_comparison.pdf](harris_pde_comparison.pdf) and
-[harris_pde_comparison.csv](harris_pde_comparison.csv). The PDF shows the
-predicted curves, Monte Carlo intervals at selected lengths and the difference
-in standard errors at every length with positive SE. The CSV includes both
-energy-grid solutions and every Monte Carlo estimate. Each run replaces these
-two comparison files. `--output-dir` writes them elsewhere.
+[harris_pde_comparison.csv](harris_pde_comparison.csv). The CSV includes both
+energy-grid solutions, the Monte Carlo estimates and their standard errors.
+For each positive standard error, it also gives the difference between the
+Monte Carlo estimate and the PDE solution in standard-error units.
+Use `--output-dir` to save the CSV elsewhere.
 
 To draw the results in the style of `counts_figure_simple.pdf`, run
 `python harris_plot.py` with the saved comparison CSV. The
@@ -104,7 +105,7 @@ means as black curves and Monte Carlo means as open markers at selected lengths.
 The [Harris PDE figure](harris_pde_simple.pdf) shows the same curves on the same
 axes. In both figures, the top row starts from an electron and the bottom row
 starts from a photon. The left column counts electrons and the right column
-counts photons. The detailed comparison above includes the Monte Carlo uncertainty.
+counts photons.
 
 The comparison uses the first derivative at $s=1$ of Harris’s generating-function
 equations (2.2)–(2.3). This gives the expected count above a strict energy
@@ -154,10 +155,9 @@ Changing the grid can change histories despite keeping the seed. Use the tested
 Matplotlib version for the plots.
 
 Outputs are saved beside the scripts. Each Monte Carlo run overwrites
-`counts.csv` and `counts_settings.json`. Default plotting overwrites
-`counts_figure.pdf` and `counts_figure.png`; `--simple` overwrites
-`counts_figure_simple.pdf` and `counts_figure_simple.png`. Each plotting style
-replaces only its own pair. PDFs are vector graphics; PNGs are 300 dpi.
+`counts.csv` and `counts_settings.json`. All figures are saved as vector PDFs.
+`python plot_counts.py` and `python plot_counts.py --simple` both write
+[counts_figure_simple.pdf](counts_figure_simple.pdf).
 Copy outputs you want to keep before rerunning.
 
 ## Licence

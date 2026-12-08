@@ -163,12 +163,9 @@ def save_simple_figures(csv_path, output_dir):
         legend = figure.legends[0]
         subject = ("Rows start from an electron or photon. "
                    "Columns count electrons or photons, in that order.")
-        legend.set_title("Harris PDE curves", prop={"size": 9})
         figure.savefig(output_dir / "harris_pde_simple.pdf",
                        metadata={"Title": "Harris PDE curves", "Subject": subject})
 
-        legend.set_title("Harris PDE curves     ·     Open markers show Monte Carlo means",
-                         prop={"size": 9})
         for handle, marker in zip(legend.legend_handles, markers):
             handle.set_marker(marker)
             handle.set_markersize(3.6)

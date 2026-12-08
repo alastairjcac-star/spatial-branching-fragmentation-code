@@ -123,8 +123,6 @@ def compare(settings, series, cells, max_step):
 
 
 def main():
-    from harris_plot import save_comparison_figure
-
     directory = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--settings", type=Path, default=directory / "counts_settings.json",
@@ -136,9 +134,8 @@ def main():
     settings, series = load_counts(None, args.settings, reference_layout=False)
     rows = compare(settings, series, args.cells, args.max_step)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    stem = args.output_dir / "harris_pde_comparison"
-    save_comparison_figure(rows, stem.with_suffix(".pdf"), settings)
-    with stem.with_suffix(".csv").open("w", newline="", encoding="utf-8") as output:
+    csv_path = args.output_dir / "harris_pde_comparison.csv"
+    with csv_path.open("w", newline="", encoding="utf-8") as output:
         writer = csv.DictWriter(output, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
@@ -157,7 +154,7 @@ def main():
               f"positive-length rows with positive SE.")
     if len(positive) > len(measured):
         print(f"Positive-length rows with zero sample SE: {len(positive) - len(measured)}.")
-    print(f"Saved {stem.with_suffix('.csv')} and {stem.with_suffix('.pdf')}")
+    print(f"Saved {csv_path}")
 
 
 if __name__ == "__main__":
